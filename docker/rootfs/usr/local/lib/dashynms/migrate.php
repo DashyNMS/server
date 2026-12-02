@@ -17,6 +17,9 @@ function dashynms_run(array $command): void
     }
 }
 
+// MariaDB drops named locks when the session closes, so keep this idle
+// session open for longer than any migration run.
+$pdo->exec('SET SESSION wait_timeout = 86400');
 dashynms_log('waiting for the migration lock');
 $locked = $pdo->query('SELECT GET_LOCK(' . $pdo->quote('dashynms.migrate') . ", $timeout)")->fetchColumn();
 if ((int) $locked !== 1) {

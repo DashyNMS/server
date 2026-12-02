@@ -20,7 +20,13 @@
 
 DashyNMS Server packages [LibreNMS](https://www.librenms.org/) for fast, low-overhead deployment, designed to pair cleanly with [DashyNMS desktop](https://github.com/DashyNMS/desktop), [DashyNMS Mobile](https://github.com/DashyNMS/mobile) and [DashyNMS MCP](https://github.com/DashyNMS/mcp).
 
-Releases have not been published yet. Images will appear at `ghcr.io/dashynms/server` and on Docker Hub once the release pipeline is in place. Until then, build the image locally (see [the developer guide](docs/DEVELOPMENT.md)).
+Releases have not been published yet. Images will appear at `ghcr.io/dashynms/server` and on Docker Hub once the release pipeline is in place. Until then, build the image yourself and point the Compose templates at it:
+
+```sh
+docker build --tag dashynms-server:dev .
+```
+
+Then set `DASHYNMS_IMAGE=dashynms-server` and `DASHYNMS_VERSION=dev` in each `.env` you create below.
 
 ## What you get
 
@@ -39,7 +45,7 @@ cp .env.example .env    # set APP_KEY, DB_PASSWORD and REDIS_PASSWORD
 docker compose up -d
 ```
 
-Open the address in `APP_URL` and create the first administrator account. The web UI listens on `127.0.0.1:8080` until you change `HTTP_BIND` and `HTTP_PORT`.
+Open <http://localhost:8080> and create the first administrator account. The web UI listens only on `127.0.0.1:8080` until you change `HTTP_BIND` and `HTTP_PORT`. To serve other machines, also set `APP_URL` to the address they use.
 
 To use an existing MariaDB or Redis, remove `db` or `redis` from `COMPOSE_PROFILES` in `.env` and point the `DB_*` or `REDIS_*` settings at your server. LibreNMS needs a `utf8mb4` database.
 

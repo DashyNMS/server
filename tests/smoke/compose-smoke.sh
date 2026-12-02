@@ -8,10 +8,13 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 image="${1:-dashynms-server:dev}"
 timeout="${SMOKE_TIMEOUT:-300}"
 work="$(mktemp -d)"
-full=(docker compose --project-directory "$root/compose/full" --env-file "$work/full.env"
-  -f "$root/compose/full/compose.yml")
-probe=(docker compose --project-directory "$root/compose/probe" --env-file "$work/probe.env"
-  -f "$root/compose/probe/compose.yml" -f "$root/tests/smoke/probe-network.yml")
+# Unique project names keep the test, and its cleanup, away from real deployments.
+project="dashynms-smoke-$$"
+export SMOKE_NETWORK="${project}_default"
+full=(docker compose --project-name "$project" --project-directory "$root/compose/full"
+  --env-file "$work/full.env" -f "$root/compose/full/compose.yml")
+probe=(docker compose --project-name "$project-probe" --project-directory "$root/compose/probe"
+  --env-file "$work/probe.env" -f "$root/compose/probe/compose.yml" -f "$root/tests/smoke/probe-network.yml")
 
 cleanup() {
   status=$?
@@ -65,7 +68,7 @@ for dir in full probe; do
   # The shipped examples must render once their blanks are filled.
   sed -e "s|^APP_KEY=$|APP_KEY=$app_key|" -e 's|^\([A-Z_]*PASSWORD\)=$|\1=example|' \
     -e 's|^PROBE_BIND=$|PROBE_BIND=192.0.2.10|' "$root/compose/$dir/.env.example" >"$work/example.env"
-  docker compose --project-directory "$root/compose/$dir" --env-file "$work/example.env" \
+  docker compose --project-name "$project-example" --project-directory "$root/compose/$dir" --env-file "$work/example.env" \
     -f "$root/compose/$dir/compose.yml" config -q
 done
 

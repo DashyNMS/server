@@ -95,7 +95,7 @@ write_env() {
       env_line LOG_LEVEL "${LOG_LEVEL:-warning}"
       env_line STDOUT_LOG_LEVEL "${STDOUT_LOG_LEVEL:-${LOG_LEVEL:-warning}}"
       env_line SESSION_DRIVER redis
-      env_line RRDCACHED_SERVER "$RRDCACHED_SERVER"
+      [ -z "${RRDCACHED_SERVER:-}" ] || env_line RRDCACHED_SERVER "$RRDCACHED_SERVER"
       [ -z "${POLLER_GROUP:-}" ] || env_line POLLER_GROUP "$POLLER_GROUP"
       [ -z "${POLLER_WORKERS:-}" ] || env_line POLLER_WORKERS "$POLLER_WORKERS"
       if [ "$DASHYNMS_MODE" = full ]; then
