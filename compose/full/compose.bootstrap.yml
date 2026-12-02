@@ -1,5 +1,5 @@
 # Opt-in first-boot helper. On a new installation it creates the first
-# administrator and a read-only API user holding the token DashyNMS apps use:
+# administrator and a global-read API user holding the token DashyNMS apps use:
 #
 #   docker compose -f compose.yml -f compose.bootstrap.yml up -d
 #

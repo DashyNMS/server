@@ -1,6 +1,6 @@
 # First-boot helper
 
-On a new installation, the first-boot helper creates the first LibreNMS administrator without the web installer. It can also create a read-only API user that holds a token you choose, ready for DashyNMS apps.
+On a new installation, the first-boot helper creates the first LibreNMS administrator without the web installer. It can also create an API user with LibreNMS's `global-read` role that holds a token you choose, ready for DashyNMS apps.
 
 It's off unless you configure it, and it only ever acts while LibreNMS has no users. On a server that already has users it logs that it skipped and changes nothing, so it's safe to leave configured.
 
@@ -41,7 +41,7 @@ It's off unless you configure it, and it only ever acts while LibreNMS has no us
    ```
 
    ```text
-   dashynms: first-boot helper created the administrator admin and the read-only API user dashynms
+   dashynms: first-boot helper created the administrator admin and the global-read API user dashynms
    ```
 
 4. Sign in to the web UI as `admin` with the password from `secrets/admin-password`, and [connect DashyNMS apps](connect-dashynms-apps.md) with the token from `secrets/dashynms-api-token`.
