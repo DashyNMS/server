@@ -2,6 +2,7 @@
 
 Low-overhead deployment tooling for LibreNMS: an official-release-triggered Docker image supporting both lightweight probe mode and full server mode, plus a native install script. Keep `README.md` focused on what operators receive and how to deploy it.
 
+- Read [docs/PRODUCT.md](docs/PRODUCT.md) for product scope, operating modes (`full` vs `probe`), architecture decisions and the release contract.
 - Pin upstream LibreNMS releases to exact tags and commits. Never execute unverified remote code at build time without pinned revisions and integrity checks.
 - Design container images for minimal runtime overhead, explicit mode selection (`probe` vs `full`), clean health checks, predictable volume permissions and least-privilege execution.
 - Original deployment scripts, Dockerfiles, workflows, tests and documentation are MIT-licensed. Redistributed LibreNMS components retain their upstream GPL-3.0-or-later terms and notices under [NOTICES.md](NOTICES.md).
