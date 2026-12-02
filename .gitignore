@@ -15,3 +15,6 @@ artifacts/
 .upstream/
 .pytest_cache/
 *.log
+
+# Compose templates ship documented examples
+!compose/*/.env.example

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "repository": "librenms/librenms",
+  "url": "https://github.com/librenms/librenms.git",
+  "tag": "26.11.0",
+  "commit": "49d74d08e636521ceeb4d78b672ddec2a5ea8fdb",
+  "published_at": "2026-11-16T12:58:31Z",
+  "licence": {
+    "spdx": "GPL-3.0-or-later",
+    "file": "LICENSE.txt",
+    "notices": "NOTICES.md"
+  }
+}

@@ -1,0 +1,18 @@
+# Publish MariaDB, Redis and rrdcached so remote probes can reach them:
+#
+#   docker compose -f compose.yml -f compose.remote-probes.yml up -d
+#
+# Set PROBE_BIND to an address on a private or VPN network. None of these
+# services encrypt their traffic, so never publish them on the internet.
+services:
+  server:
+    environment:
+      RRDCACHED_LISTEN: 0.0.0.0:42217
+    ports:
+      - "${PROBE_BIND:?set PROBE_BIND in .env}:42217:42217"
+  db:
+    ports:
+      - "${PROBE_BIND:?set PROBE_BIND in .env}:3306:3306"
+  redis:
+    ports:
+      - "${PROBE_BIND:?set PROBE_BIND in .env}:6379:6379"

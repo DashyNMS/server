@@ -1,0 +1,9 @@
+#!/bin/sh
+# Laravel scheduler. A short-lived `artisan schedule:run` at the start of each
+# minute avoids keeping a PHP process resident between runs.
+exec 2>&1
+cd /opt/librenms || exit 1
+while :; do
+  php artisan schedule:run --no-ansi --no-interaction >/dev/null
+  sleep $((60 - $(date +%s) % 60))
+done

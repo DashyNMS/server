@@ -1,0 +1,28 @@
+#!/bin/sh
+# Mode-aware container healthcheck.
+#   full:  supervised services up, PHP-FPM answering through Nginx, dispatcher heartbeat
+#   probe: dispatcher up, dispatcher heartbeat, database and Redis reachable
+set -eu
+# shellcheck source=docker/rootfs/usr/local/lib/dashynms/common.sh
+. /usr/local/lib/dashynms/common.sh
+
+expected="$DASHYNMS_RUN/expected-services"
+[ -r "$expected" ] || die "services have not started yet"
+
+read -r services <"$expected"
+for service in $services; do
+  state="$(s6-svstat -o up "$DASHYNMS_RUN/services/$service" 2>/dev/null || true)"
+  [ "$state" = true ] || die "$service is not running"
+done
+
+heartbeat="$DASHYNMS_RUN/dispatcher-health"
+[ -e "$heartbeat" ] || die "dispatcher has not reported a heartbeat yet"
+age=$(($(date +%s) - $(stat -c %Y "$heartbeat")))
+[ "$age" -le 60 ] || die "dispatcher heartbeat is ${age}s old"
+
+if [ "${DASHYNMS_MODE:-}" = full ]; then
+  reply="$(wget -q -T 5 -O - http://127.0.0.1:8080/dashynms-health 2>/dev/null || true)"
+  [ "$reply" = pong ] || die "web server did not answer through PHP-FPM"
+else
+  php /usr/local/lib/dashynms/backends.php check
+fi

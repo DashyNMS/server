@@ -1,0 +1,153 @@
+#!/bin/sh
+# Prepare LibreNMS for DASHYNMS_MODE=full or probe, wait for the database and
+# Redis, then hand over to s6-svscan to supervise the services for that mode.
+# With arguments, it prepares the configuration and runs them instead.
+set -eu
+# shellcheck source=docker/rootfs/usr/local/lib/dashynms/common.sh
+. /usr/local/lib/dashynms/common.sh
+
+DASHYNMS_MODE="${DASHYNMS_MODE:-}"
+case "$DASHYNMS_MODE" in
+  full | probe) ;;
+  "") die "DASHYNMS_MODE is not set. Set it to full for a complete server or probe for a remote poller." ;;
+  *) die "DASHYNMS_MODE=$DASHYNMS_MODE is not supported. Use full or probe." ;;
+esac
+export DASHYNMS_MODE
+
+umask 0027
+
+load_secret APP_KEY
+load_secret DB_PASSWORD
+load_secret REDIS_PASSWORD
+
+require DB_HOST "Point it at the LibreNMS MariaDB server."
+require DB_PASSWORD "Set DB_PASSWORD or DB_PASSWORD_FILE."
+require REDIS_HOST "Point it at the Redis server shared by every LibreNMS node."
+
+rrdcached_local=false
+if [ "$DASHYNMS_MODE" = full ]; then
+  APP_URL="${APP_URL:-http://localhost:8080}"
+  if [ -z "${RRDCACHED_SERVER:-}" ] && is_true "${RRDCACHED_ENABLE:-true}"; then
+    rrdcached_local=true
+    RRDCACHED_SERVER="$DASHYNMS_RRDCACHED_SOCKET"
+  fi
+else
+  require APP_KEY "Copy APP_KEY from the full server so both decrypt the same data."
+  require RRDCACHED_SERVER "Set it to the central rrdcached address, for example rrd.example.net:42217."
+fi
+
+# Top-level directories only: never walk the RRD tree.
+prepare_data() {
+  [ -d "$DASHYNMS_DATA" ] && [ -w "$DASHYNMS_DATA" ] ||
+    die "$DASHYNMS_DATA must be writable by UID $(id -u). For a bind mount, run: chown $(id -u):$(id -g) <host directory>"
+  for dir in config logs rrd rrdcached; do
+    path="$DASHYNMS_DATA/$dir"
+    if [ ! -e "$path" ]; then
+      mkdir -m 0750 "$path"
+    elif [ ! -d "$path" ] || [ ! -w "$path" ]; then
+      die "$path must be a directory writable by UID $(id -u). Fix its owner on the host; the container does not change ownership."
+    fi
+  done
+  mkdir -p "$DASHYNMS_RUN/nginx"
+}
+
+# NODE_ID, and in full mode APP_KEY and VAPID keys, persist in /data/config so
+# restarts keep the same identity. Environment values take precedence.
+prepare_identity() {
+  if [ ! -s "$DASHYNMS_IDENTITY" ]; then
+    log "generating a node identity in $DASHYNMS_IDENTITY"
+    tmp="$DASHYNMS_IDENTITY.tmp"
+    (umask 0077 && php /usr/local/lib/dashynms/identity.php >"$tmp")
+    mv "$tmp" "$DASHYNMS_IDENTITY"
+  fi
+  # The file holds only generated base64 and hex values written by identity.php.
+  # shellcheck source=/dev/null
+  . "$DASHYNMS_IDENTITY"
+  NODE_ID="${NODE_ID:-$DASHYNMS_NODE_ID}"
+  if [ "$DASHYNMS_MODE" = full ]; then
+    APP_KEY="${APP_KEY:-$DASHYNMS_APP_KEY}"
+  fi
+}
+
+write_env() {
+  tmp="$DASHYNMS_ENV.tmp"
+  (
+    umask 0077
+    {
+      env_line APP_ENV production
+      env_line APP_DEBUG false
+      env_line APP_KEY "$APP_KEY"
+      env_line NODE_ID "$NODE_ID"
+      env_line LIBRENMS_DOCKER 1
+      env_line DASHYNMS_MODE "$DASHYNMS_MODE"
+      env_line DB_HOST "$DB_HOST"
+      env_line DB_PORT "${DB_PORT:-3306}"
+      env_line DB_DATABASE "${DB_DATABASE:-librenms}"
+      env_line DB_USERNAME "${DB_USERNAME:-librenms}"
+      env_line DB_PASSWORD "$DB_PASSWORD"
+      env_line REDIS_HOST "$REDIS_HOST"
+      env_line REDIS_PORT "${REDIS_PORT:-6379}"
+      env_line REDIS_DB "${REDIS_DB:-0}"
+      [ -z "${REDIS_USERNAME:-}" ] || env_line REDIS_USERNAME "$REDIS_USERNAME"
+      [ -z "${REDIS_PASSWORD:-}" ] || env_line REDIS_PASSWORD "$REDIS_PASSWORD"
+      env_line CACHE_STORE redis
+      env_line LOG_CHANNEL "${LOG_CHANNEL:-stdout}"
+      env_line LOG_LEVEL "${LOG_LEVEL:-warning}"
+      env_line STDOUT_LOG_LEVEL "${STDOUT_LOG_LEVEL:-${LOG_LEVEL:-warning}}"
+      env_line SESSION_DRIVER redis
+      [ -z "${RRDCACHED_SERVER:-}" ] || env_line RRDCACHED_SERVER "$RRDCACHED_SERVER"
+      [ -z "${POLLER_GROUP:-}" ] || env_line POLLER_GROUP "$POLLER_GROUP"
+      [ -z "${POLLER_WORKERS:-}" ] || env_line POLLER_WORKERS "$POLLER_WORKERS"
+      if [ "$DASHYNMS_MODE" = full ]; then
+        env_line APP_URL "$APP_URL"
+        env_line VAPID_PUBLIC_KEY "$DASHYNMS_VAPID_PUBLIC_KEY"
+        env_line VAPID_PRIVATE_KEY "$DASHYNMS_VAPID_PRIVATE_KEY"
+      fi
+      [ -z "${1:-}" ] || env_line INSTALL "$1"
+    } >"$tmp"
+  )
+  mv "$tmp" "$DASHYNMS_ENV"
+}
+
+# Copy the service definitions for this mode into a writable scan directory.
+prepare_services() {
+  scan="$DASHYNMS_RUN/services"
+  rm -rf "$scan"
+  mkdir -p "$scan"
+  if [ "$DASHYNMS_MODE" = full ]; then
+    services="php-fpm nginx dispatcher scheduler"
+    [ "$rrdcached_local" = false ] || services="rrdcached $services"
+  else
+    services="dispatcher"
+  fi
+  for service in $services; do
+    cp -R "/etc/dashynms/services/$service" "$scan/$service"
+  done
+  printf '%s\n' "$services" >"$DASHYNMS_RUN/expected-services"
+}
+
+prepare_data
+prepare_identity
+write_env
+
+if [ "$#" -gt 0 ]; then
+  exec "$@"
+fi
+
+timeout="${DASHYNMS_WAIT_TIMEOUT:-300}"
+rm -f "$DASHYNMS_RUN/dispatcher-health" "$DASHYNMS_RUN/expected-services"
+
+if [ "$DASHYNMS_MODE" = full ]; then
+  php /usr/local/lib/dashynms/backends.php wait "$timeout"
+  users="$(php /usr/local/lib/dashynms/migrate.php "$timeout")"
+  if [ "$users" = 0 ]; then
+    log "no LibreNMS users yet: open $APP_URL to create the first administrator"
+    write_env user,finish
+  fi
+else
+  php /usr/local/lib/dashynms/backends.php wait-schema "$timeout"
+fi
+
+prepare_services
+log "starting $DASHYNMS_MODE mode: $(cat "$DASHYNMS_RUN/expected-services")"
+exec s6-svscan "$DASHYNMS_RUN/services"

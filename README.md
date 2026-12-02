@@ -20,14 +20,54 @@
 
 DashyNMS Server packages [LibreNMS](https://www.librenms.org/) for fast, low-overhead deployment, designed to pair cleanly with [DashyNMS desktop](https://github.com/DashyNMS/desktop), [DashyNMS Mobile](https://github.com/DashyNMS/mobile) and [DashyNMS MCP](https://github.com/DashyNMS/mcp).
 
-> This repository is currently in initial setup. Container images, automated LibreNMS release builds and native installation tooling are being built out in phases.
+Releases have not been published yet. Images will appear at `ghcr.io/dashynms/server` and on Docker Hub once the release pipeline is in place. Until then, build the image yourself and point the Compose templates at it:
 
-## Planned capabilities
+```sh
+docker build --tag dashynms-server:dev .
+```
 
-- **Full server mode:** a lean, production-ready container deployment of the LibreNMS web UI, API and dispatcher without multi-sidecar sprawl or slow startup permission stalls.
-- **Low-overhead probe mode:** a lightweight distributed poller mode stripped of web and UI overhead for remote sites and constrained hardware.
-- **Automated upstream builds:** images built, validated and published automatically when new official LibreNMS releases are published, pinned to exact upstream revisions.
-- **Native installation script:** an idempotent Linux installer for direct host deployments in full server or probe mode.
+Then set `DASHYNMS_IMAGE=dashynms-server` and `DASHYNMS_VERSION=dev` in each `.env` you create below.
+
+## What you get
+
+- One image for two jobs. Set `DASHYNMS_MODE=full` for the LibreNMS web UI, API, dispatcher, scheduler and a local rrdcached. Set `DASHYNMS_MODE=probe` for a remote poller that runs only the dispatcher.
+- An image built from the exact LibreNMS release commit recorded in [`sources/librenms.json`](sources/librenms.json), on a digest-pinned Alpine base.
+- Every process runs as the unprivileged `librenms` user (UID 1000). The container needs only `NET_RAW`, for `fping`.
+- A start-up that waits for MariaDB and Redis, applies database migrations one container at a time, and never runs a recursive `chown` over your RRD files.
+- A healthcheck that matches the mode. A full server must answer web requests through PHP-FPM and show a recent dispatcher heartbeat. A probe must show a recent heartbeat and reach the database and Redis.
+- Compose templates for a full server, with bundled or existing MariaDB and Redis, and for a probe.
+
+## Run a full server
+
+```sh
+cd compose/full
+cp .env.example .env    # set APP_KEY, DB_PASSWORD and REDIS_PASSWORD
+docker compose up -d
+```
+
+Open <http://localhost:8080> and create the first administrator account. The web UI listens only on `127.0.0.1:8080` until you change `HTTP_BIND` and `HTTP_PORT`. To serve other machines, also set `APP_URL` to the address they use.
+
+To use an existing MariaDB or Redis, remove `db` or `redis` from `COMPOSE_PROFILES` in `.env` and point the `DB_*` or `REDIS_*` settings at your server. LibreNMS needs a `utf8mb4` database.
+
+## Add a remote probe
+
+Start the full server with `compose.remote-probes.yml` as well. It publishes MariaDB, Redis and rrdcached on the private address in `PROBE_BIND`:
+
+```sh
+docker compose -f compose.yml -f compose.remote-probes.yml up -d
+```
+
+Then, on the probe host:
+
+```sh
+cd compose/probe
+cp .env.example .env    # copy APP_KEY and the passwords from the full server
+docker compose up -d
+```
+
+These services do not encrypt their traffic. Keep them on a private network or VPN.
+
+Automated builds for each LibreNMS release, published multi-architecture images, an optional first-boot helper and a native Linux installer are planned. Track them on the [roadmap](https://github.com/DashyNMS/server/milestones).
 
 ## Development
 

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Local rrdcached on a Unix socket. RRDCACHED_LISTEN adds a TCP listener for
+# remote probes, for example 0.0.0.0:42217; keep that port on a private network.
+# -R lets probes create RRD directories for devices this server has not polled.
+exec 2>&1
+set -- -g -B -R -b /data/rrd -j /data/rrdcached -F \
+  -w "${RRDCACHED_WRITE_INTERVAL:-1800}" -z "${RRDCACHED_WRITE_JITTER:-900}" -f 3600 \
+  -p /run/dashynms/rrdcached.pid -m 0660 -l unix:/run/dashynms/rrdcached.sock
+if [ -n "${RRDCACHED_LISTEN:-}" ]; then
+  set -- "$@" -l "$RRDCACHED_LISTEN"
+fi
+exec rrdcached "$@"

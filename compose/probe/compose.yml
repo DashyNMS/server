@@ -1,0 +1,38 @@
+# DashyNMS Server: remote probe (distributed poller) for a central LibreNMS.
+#
+#   cp .env.example .env    # then point it at the central server
+#   docker compose up -d
+#
+# The probe runs only the LibreNMS dispatcher. It needs the central MariaDB,
+# Redis and rrdcached, and the APP_KEY from the full server.
+name: dashynms-probe
+
+services:
+  probe:
+    image: ${DASHYNMS_IMAGE:-ghcr.io/dashynms/server}:${DASHYNMS_VERSION:-26.11.0}
+    restart: unless-stopped
+    # The dispatcher lets running poller jobs finish before it exits.
+    stop_grace_period: 60s
+    environment:
+      DASHYNMS_MODE: probe
+      APP_KEY: ${APP_KEY:?copy APP_KEY from the full server into .env}
+      TZ: ${TZ:-UTC}
+      DB_HOST: ${DB_HOST:?set DB_HOST in .env}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_DATABASE: ${DB_DATABASE:-librenms}
+      DB_USERNAME: ${DB_USERNAME:-librenms}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      REDIS_HOST: ${REDIS_HOST:?set REDIS_HOST in .env}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_DB: ${REDIS_DB:-0}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      RRDCACHED_SERVER: ${RRDCACHED_SERVER:?set RRDCACHED_SERVER in .env}
+      POLLER_GROUP: ${POLLER_GROUP:-0}
+      POLLER_WORKERS: ${POLLER_WORKERS:-}
+    volumes:
+      - probe:/data
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+
+volumes:
+  probe:

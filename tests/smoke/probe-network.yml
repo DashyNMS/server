@@ -1,0 +1,11 @@
+# Smoke-test override: join the probe to the full stack's network so it can
+# reach db, redis and server:42217 without publishing ports. The smoke script
+# sets SMOKE_NETWORK to its own project's network.
+services:
+  probe:
+    networks: [central]
+
+networks:
+  central:
+    name: ${SMOKE_NETWORK:?run this through tests/smoke/compose-smoke.sh}
+    external: true

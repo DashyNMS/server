@@ -1,0 +1,4 @@
+# Python packages for the LibreNMS dispatcher that Alpine does not package.
+# The rest of LibreNMS requirements.txt comes from Alpine py3-* packages.
+# The build checks each wheel against docker/dispatcher-wheels.sha256.
+command_runner==1.7.6
