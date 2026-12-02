@@ -9,7 +9,7 @@ image="${1:-dashynms-server:dev}"
 timeout="${SMOKE_TIMEOUT:-300}"
 work="$(mktemp -d)"
 # Unique project names keep the test, and its cleanup, away from real deployments.
-project="dashynms-smoke-$$"
+project="dashynms-smoke-$(openssl rand -hex 4)"
 export SMOKE_NETWORK="${project}_default"
 full=(docker compose --project-name "$project" --project-directory "$root/compose/full"
   --env-file "$work/full.env" -f "$root/compose/full/compose.yml")
