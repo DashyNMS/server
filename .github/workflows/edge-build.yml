@@ -1,0 +1,38 @@
+name: Edge build
+
+# Every commit to main moves the edge tag. By hand to rebuild main, for
+# example after a failed publish. Production releases are published by
+# librenms-release.yml and release-build.yml.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: edge-build
+  cancel-in-progress: true
+
+jobs:
+  security:
+    name: Security
+    if: github.repository == 'DashyNMS/server' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/security.yml
+
+  image:
+    name: Image
+    needs: security
+    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      tags: edge
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
