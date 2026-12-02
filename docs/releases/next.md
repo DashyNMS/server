@@ -7,3 +7,5 @@
 ## Changed
 
 ## Fixed
+
+- **Probe node ID:** the probe template now passes `NODE_ID` from `.env`, so a poller moved to it keeps its node ID, group and settings (#19).
