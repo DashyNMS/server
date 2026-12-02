@@ -24,3 +24,25 @@ updates:
     groups:
       packages:
         update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    commit-message:
+      prefix: build(deps)
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      base-images:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker-compose
+    commit-message:
+      prefix: build(deps)
+    directory: /compose/full
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      service-images:
+        update-types: [minor, patch]
