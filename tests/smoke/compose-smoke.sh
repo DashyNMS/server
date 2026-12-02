@@ -58,6 +58,7 @@ DB_PASSWORD=$db_password
 REDIS_HOST=redis
 REDIS_PASSWORD=$redis_password
 RRDCACHED_SERVER=server:42217
+NODE_ID=smoke-probe.example.net
 EOF
 
 echo "Checking every Compose template renders"
@@ -124,6 +125,10 @@ until "${probe[@]}" logs --no-color probe | grep -q 'redis locks and queues'; do
   [ "$SECONDS" -lt "$deadline" ] || { echo "probe dispatcher did not start" >&2; exit 1; }
   sleep 2
 done
+echo "Checking the probe kept the node ID from .env"
+"${probe[@]}" exec -T probe grep -qxF "NODE_ID='smoke-probe.example.net'" /run/dashynms/.env \
+  || { echo "probe did not use NODE_ID from .env" >&2; exit 1; }
+
 echo "Memory use just after start:"
 docker stats --no-stream --format '  {{.Name}}: {{.MemUsage}}' "$server" "$probe_container"
 echo "Smoke test passed: full server and probe are healthy"
