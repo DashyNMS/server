@@ -55,7 +55,7 @@ To use a different administrator name, set `BOOTSTRAP_ADMIN_USERNAME` in `.env`.
 | User | Role | Purpose |
 | --- | --- | --- |
 | `admin`, or `BOOTSTRAP_ADMIN_USERNAME` | `admin` | Your first administrator, with the password from the file. |
-| `dashynms` | `global-read` | Owns the API token. It can read everything but change nothing, and it has a random password nobody knows, so it can't sign in to the web UI. |
+| `dashynms` | `global-read` | Owns the API token. It can read everything and can't change devices, settings, users or alerts, though LibreNMS lets it add event log entries and ask for a device to be rediscovered. It has a random password nobody knows, so it can't sign in to the web UI. |
 
 ## Settings
 

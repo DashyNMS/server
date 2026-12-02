@@ -52,8 +52,9 @@ On the probe host, with a copy of the [`compose/probe`](../../compose/probe/comp
    ```
 
 2. In `.env`, set:
-   - `APP_KEY`, `DB_PASSWORD` and `REDIS_PASSWORD` to the same values as the full server.
-   - `DB_HOST`, `REDIS_HOST` and `RRDCACHED_SERVER` to the full server's private address, for example `192.0.2.10` and `192.0.2.10:42217`.
+   - `APP_KEY`, `DB_PASSWORD` and `REDIS_PASSWORD` to the same values as the full server. If you changed `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `REDIS_PORT` or `REDIS_DB` there, match those too.
+   - `DB_HOST` and `REDIS_HOST` to the full server's private address, for example `192.0.2.10`. If the full server uses [your own MariaDB and Redis](existing-database-and-redis.md), use those servers' addresses instead.
+   - `RRDCACHED_SERVER` to the full server's private address and port 42217, for example `192.0.2.10:42217`.
    - `POLLER_GROUP` to the poller group this probe serves. See below.
 
 3. Start it:

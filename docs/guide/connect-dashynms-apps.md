@@ -9,7 +9,7 @@ DashyNMS Desktop, Mobile and MCP talk to the LibreNMS API on your server. Each n
   - use the read-only token from the [first-boot helper](first-boot-helper.md), or
   - create one in LibreNMS: open the settings menu, then **API → API Tokens**, and create a token for the user the app should act as.
 
-A read-only token can see everything but change nothing, which suits DashyNMS MCP and dashboards. To acknowledge alerts or change anything from Desktop or Mobile, use a token for a user that's allowed to.
+A token for a `global-read` user, such as the first-boot helper's, can see everything and can't change devices, settings, users or alerts, which suits DashyNMS MCP and dashboards. LibreNMS still lets such a token add event log entries and ask for a device to be rediscovered, so treat it as a secret like any other token. To acknowledge alerts or change anything from Desktop or Mobile, use a token for a user that's allowed to.
 
 ## DashyNMS Desktop
 

@@ -14,10 +14,10 @@ These commands run from `compose/full`, with the bundled MariaDB. If you use you
 
 ## Back up the database
 
-`mariadb-dump` takes a consistent copy while LibreNMS keeps running:
+`mariadb-dump` takes a consistent copy while LibreNMS keeps running. Compress it only if the dump succeeded, so a failure can't leave an incomplete backup that looks fine:
 
 ```sh
-docker compose exec -T db sh -c 'mariadb-dump -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" --single-transaction "$MARIADB_DATABASE"' | gzip > librenms-db.sql.gz
+docker compose exec -T db sh -c 'mariadb-dump -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" --single-transaction "$MARIADB_DATABASE"' > librenms-db.sql && gzip librenms-db.sql
 ```
 
 ## Back up the data volume
@@ -40,11 +40,13 @@ Polling pauses while the server is stopped, so graphs show a short gap.
    docker compose up -d db
    ```
 
-2. Load the database backup:
+2. Check the database backup is complete, then load it:
 
    ```sh
-   gunzip -c librenms-db.sql.gz | docker compose exec -T db sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"'
+   gunzip -t librenms-db.sql.gz && gunzip -c librenms-db.sql.gz | docker compose exec -T db sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"'
    ```
+
+   If `gunzip -t` reports an error, the backup is damaged: stop and use another.
 
 3. Restore the data volume:
 

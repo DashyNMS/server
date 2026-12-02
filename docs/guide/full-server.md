@@ -19,7 +19,7 @@ The template in [`compose/full`](../../compose/full/compose.yml) reads these set
 | `DB_BUFFER_POOL_SIZE` | `256M` | InnoDB buffer pool for the bundled MariaDB. |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_DB`, `REDIS_PASSWORD` | `redis`, `6379`, `0`, none | The Redis server shared by every LibreNMS node. |
 | `REDIS_MAXMEMORY` | `128mb` | Memory limit for the bundled Redis. |
-| `RRDCACHED_ENABLE` | `true` | Run a local rrdcached to batch RRD writes. Set `false` to write RRD files directly. |
+| `RRDCACHED_ENABLE` | `true` | Run a local rrdcached to batch RRD writes. Set `false` to write RRD files directly, but keep it `true` if this server has remote probes: they send their graph data to this rrdcached. |
 | `PHP_FPM_MAX_CHILDREN` | `8` | Most web requests handled at once. Each can use up to 512 MB. |
 | `PROBE_BIND` | none | Only for remote probes. See [Remote probes](remote-probes.md). |
 
