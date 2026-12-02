@@ -2,14 +2,12 @@
 # remote pollers (DASHYNMS_MODE=probe). The upstream release comes from
 # sources/librenms.json; base images are pinned by digest.
 
-ARG ALPINE_IMAGE=alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-ARG COMPOSER_IMAGE=composer/composer:2.9.8-bin@sha256:2cde59fd0009d0b4f0fa8532a189290352d9fe3d80fbcc3a887ac69b9eeeef27
-
-FROM ${COMPOSER_IMAGE} AS composer
+FROM composer/composer:2.9.8-bin@sha256:2cde59fd0009d0b4f0fa8532a189290352d9fe3d80fbcc3a887ac69b9eeeef27 AS composer
 
 # PHP runtime shared by the build and runtime stages.
-FROM ${ALPINE_IMAGE} AS php
-RUN apk add --no-cache \
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS php
+# Upgrade the base packages too: Alpine ships security fixes before a new base image.
+RUN apk upgrade --no-cache && apk add --no-cache \
       php84 \
       php84-ctype \
       php84-curl \
@@ -40,11 +38,13 @@ RUN apk add --no-cache \
 
 # Fetch the pinned LibreNMS commit and install production Composer dependencies.
 FROM php AS source
+SHELL ["/bin/ash", "-o", "pipefail", "-c"]
 RUN apk add --no-cache git jq
 COPY --from=composer /composer /usr/local/bin/composer
 COPY sources/librenms.json /tmp/librenms.json
 # artisan only runs as a user named librenms, never root.
 RUN adduser -D -h /home/librenms librenms && install -d -o librenms -g librenms /src
+# hadolint ignore=DL3066
 USER librenms
 WORKDIR /src
 RUN set -eu; \
@@ -72,6 +72,9 @@ RUN set -eu; \
 
 FROM php AS runtime
 COPY docker/requirements-dispatcher.txt docker/dispatcher-wheels.sha256 /tmp/dispatcher/
+# The checksum file names wheels relative to their download directory, and pip
+# takes the wheel list as separate words.
+# hadolint ignore=DL3003,SC2046
 RUN set -eu; \
     apk add --no-cache \
       fping \
@@ -107,8 +110,8 @@ COPY --from=source --chown=root:root /src /opt/librenms
 COPY docker/rootfs/ /
 COPY LICENSE NOTICES.md sources/librenms.json /usr/share/licenses/dashynms-server/
 
+WORKDIR /opt/librenms
 RUN set -eu; \
-    cd /opt/librenms; \
     cp LICENSE.txt /usr/share/licenses/dashynms-server/LibreNMS-LICENSE.txt; \
     rm -rf logs rrd; \
     ln -s /data/logs logs; \
@@ -133,7 +136,6 @@ LABEL org.opencontainers.image.title="DashyNMS Server" \
       org.opencontainers.image.licenses="MIT AND GPL-3.0-or-later"
 
 USER 1000:1000
-WORKDIR /opt/librenms
 EXPOSE 8080
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10m --start-interval=5s --retries=3 \

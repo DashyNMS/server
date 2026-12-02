@@ -17,7 +17,7 @@ This tests the repository policy helpers, validates workflow permissions, action
 
 CodeQL analyses Python and GitHub Actions on pull requests, pushes to `main` and weekly on Mondays.
 
-Dependabot checks pinned requirements and workflow action SHAs weekly. Keep write permissions scoped to publishing jobs, disable saved checkout credentials (`persist-credentials: false`) unless an explicit push exception is recorded in `.github/repository-config.json`, and keep workflow PR approval permissions disabled. Report vulnerabilities privately under [SECURITY.md](../SECURITY.md).
+Dependabot checks pinned requirements, workflow action SHAs, the Dockerfile base images and the bundled MariaDB and Redis images weekly. Keep write permissions scoped to publishing jobs, disable saved checkout credentials (`persist-credentials: false`) unless an explicit push exception is recorded in `.github/repository-config.json`, and keep workflow PR approval permissions disabled. Report vulnerabilities privately under [SECURITY.md](../SECURITY.md).
 
 ## Container image
 
@@ -37,17 +37,27 @@ tests/smoke/compose-smoke.sh dashynms-server:dev
 
 The smoke test renders every Compose template, starts the full stack, waits for a healthy server, runs LibreNMS validation, then starts a probe on the same network and waits for it to become healthy. Set `KEEP_STACK=1` to leave the containers running afterwards.
 
+Lint the Dockerfile and shell scripts, then scan the image:
+
+```sh
+tests/lint.sh
+tests/scan-image.sh dashynms-server:dev
+```
+
+`tests/lint.sh` runs Hadolint on the `Dockerfile` and ShellCheck on every tracked shell script. `.hadolint.yaml` records the rules the image deliberately skips; put a `# hadolint ignore=` comment with its reason above any other exception. `tests/scan-image.sh` writes an SPDX SBOM to `artifacts/scan/sbom.spdx.json`, lists every known vulnerability and fails on HIGH or CRITICAL vulnerabilities that have a fix. Both run their tools from digest-pinned images.
+
 ### Updating pinned inputs
 
 - **LibreNMS release:** update `tag`, `commit` and `published_at` in `sources/librenms.json`. Take the commit from `gh api repos/librenms/librenms/commits/<tag> --jq .sha`. Run `python scripts/librenms_source.py` and the unit tests. The commit is a public hash, so replace its reviewed entry in `.secrets.baseline` with the new value.
-- **Base images:** change the `*_IMAGE` arguments in the `Dockerfile` and the MariaDB and Redis images in `compose/full/compose.yml`. Always include the tag and its `@sha256:` digest.
+- **Base images:** Dependabot proposes new tags and digests for the `FROM` lines in the `Dockerfile` and the MariaDB and Redis images in `compose/full/compose.yml`. Always include the tag and its `@sha256:` digest, and keep `FROM` lines literal because Dependabot does not follow build arguments.
+- **Lint and scan tools:** update the image constants at the top of `tests/lint.sh` and `tests/scan-image.sh`. Take the digest from `docker buildx imagetools inspect <image>:<tag>`.
 - **Dispatcher Python packages:** pin the version in `docker/requirements-dispatcher.txt` and put the wheel's SHA-256 from PyPI in `docker/dispatcher-wheels.sha256`. The build stops if a downloaded wheel does not match.
 
 ## Workflows and protection
 
 | Workflow | When |
 | --- | --- |
-| **CI** (`ci.yml`) | Every pull request; `CI result` is the required check before merging. It runs the security workflow and builds and smoke-tests the image natively on amd64 and arm64 |
+| **CI** (`ci.yml`) | Every pull request; `CI result` is the required check before merging. It runs the security workflow, lints the Dockerfile and shell scripts, and builds, smoke-tests and scans the image natively on amd64 and arm64. Each architecture's SBOM is kept as an artifact for 14 days |
 | **Security** (`security.yml`) | Called by CI, on `main`, weekly on Mondays and by manual dispatch |
 | **CodeQL** (`codeql.yml`) | Pull requests, `main` and weekly on Mondays |
 | **Issue metadata** (`issue-metadata.yml`) | Newly opened or reclassified issues and manual checks |

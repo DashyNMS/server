@@ -9,18 +9,14 @@ DIGEST = re.compile(r'@sha256:[0-9a-f]{64}$')
 class ContainerPinTests(unittest.TestCase):
     def test_dockerfile_base_images_are_digest_pinned(self):
         dockerfile = (ROOT / 'Dockerfile').read_text(encoding='utf-8')
-        images = dict(re.findall(r'(?m)^ARG (\w+_IMAGE)=(\S+)$', dockerfile))
-        self.assertTrue(images)
-        for name, image in images.items():
-            with self.subTest(arg=name):
-                self.assertRegex(image, DIGEST)
         stages = set()
         for source, stage in re.findall(r'(?m)^FROM (\S+)(?: AS (\S+))?$', dockerfile):
             with self.subTest(source=source):
-                variable = re.fullmatch(r'\$\{(\w+)\}', source)
-                self.assertTrue(source in stages or (variable and variable[1] in images),
-                                f'{source} must be a pinned *_IMAGE argument or an earlier stage')
+                # Dependabot only follows literal image references, so no ARG indirection.
+                if source not in stages:
+                    self.assertRegex(source, DIGEST, f'{source} must be digest-pinned or an earlier stage')
             stages.add(stage)
+        self.assertIn('runtime', stages)
 
     def test_compose_images_are_pinned(self):
         files = sorted((ROOT / 'compose').rglob('compose*.yml'))

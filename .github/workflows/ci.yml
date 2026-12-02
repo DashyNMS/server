@@ -19,6 +19,17 @@ jobs:
     name: Security
     uses: ./.github/workflows/security.yml
 
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint the Dockerfile and shell scripts
+        run: tests/lint.sh
+
   docker:
     name: Docker image (${{ matrix.arch }})
     strategy:
@@ -41,11 +52,22 @@ jobs:
         run: docker build --tag dashynms-server:ci .
       - name: Boot the full and probe Compose stacks
         run: tests/smoke/compose-smoke.sh dashynms-server:ci
+      - name: Scan the image and write its SBOM
+        if: ${{ !cancelled() }}
+        run: tests/scan-image.sh dashynms-server:ci artifacts/scan
+      - name: Retain the SBOM
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.arch }}-${{ github.run_id }}
+          path: artifacts/scan/sbom.spdx.json
+          if-no-files-found: error
+          retention-days: 14
 
   result:
     name: CI result
     if: always()
-    needs: [security, docker]
+    needs: [security, lint, docker]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job

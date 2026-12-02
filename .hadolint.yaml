@@ -1,0 +1,6 @@
+# DL3018 asks for exact apk package versions. The digest-pinned Alpine base fixes
+# the release branch, and Alpine removes superseded package versions, so exact
+# pins would break rebuilds without making them reproducible. Trivy scans the
+# installed packages instead.
+ignored:
+  - DL3018
