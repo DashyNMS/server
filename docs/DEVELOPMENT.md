@@ -27,6 +27,7 @@ The [`Dockerfile`](../Dockerfile) builds one image for both modes. Its files liv
 - `usr/local/bin/healthcheck` is the mode-aware healthcheck.
 - `etc/dashynms/services/` holds the s6 run scripts for Nginx, PHP-FPM, the dispatcher, the scheduler and rrdcached.
 - `usr/local/lib/dashynms/config.php` is the LibreNMS `config.php`. It reads the generated `.env` and then includes any PHP files in `/data/config`.
+- `usr/local/lib/dashynms/bootstrap.php` is the opt-in first-boot helper. `migrate.php` runs it while holding the migration lock, only when `DASHYNMS_BOOTSTRAP_ADMIN_PASSWORD_FILE` is set and LibreNMS has no users. `compose/full/compose.bootstrap.yml` configures it from secret files.
 
 Build the image and run the Compose smoke test:
 
@@ -35,7 +36,7 @@ docker build --tag dashynms-server:dev .
 tests/smoke/compose-smoke.sh dashynms-server:dev
 ```
 
-The smoke test renders every Compose template, starts the full stack, waits for a healthy server, runs LibreNMS validation, then starts a probe on the same network and waits for it to become healthy. Set `KEEP_STACK=1` to leave the containers running afterwards.
+The smoke test renders every Compose template, starts the full stack with the first-boot helper, waits for a healthy server, runs LibreNMS validation, checks the helper's read-only API token and that a restart leaves the users alone, then starts a probe on the same network and waits for it to become healthy. Set `KEEP_STACK=1` to leave the containers running afterwards.
 
 Lint the Dockerfile and shell scripts, then scan the image:
 
@@ -66,6 +67,7 @@ tests/scan-image.sh dashynms-server:dev
 | **Edge build** (`edge-build.yml`) | Every push to `main`, or by manual dispatch. Moves the `edge` tag to `main` |
 | **Release build** (`release-build.yml`) | Manual dispatch from `main` for a DashyNMS-only release of the pinned, already-published LibreNMS release: `<version>-server.<N>`, which also moves `latest` |
 | **Publish image** (`image.yml`) | Called by the three publishing workflows after the security workflow passes |
+| **Wiki** (`wiki.yml`) | Pull requests that change `docs/guide` check its links; pushes to `main` copy it to the wiki |
 
 ### Publishing
 
@@ -82,6 +84,18 @@ Publishing needs these repository settings:
 - **Allow auto-merge**, so pin updates merge once `CI result` passes.
 
 Branch protection on `main` requires pull requests, a passing `CI result` check and disallows force-pushes and deletions. The `CodeQL security findings` ruleset blocks new high/critical CodeQL alerts on `main`.
+
+## Operator guides and wiki
+
+The operator guides live in [`docs/guide`](guide/README.md), so they are reviewed in the same pull request as the behaviour they describe. Update them when a change alters what operators configure or see. Use inline Markdown links and fenced code blocks; the shared wiki converter does not support reference-style links or indented code blocks. Every page needs a unique `# Title` and a link from `docs/guide/README.md`.
+
+The **Wiki** workflow copies them to the [repository wiki](https://github.com/DashyNMS/server/wiki) whenever they change on `main`. `scripts/Publish-WikiGuide.py` is a shared helper from DashyNMS/.github: it names each page after its title, turns `README.md` into Home, rewrites links between guides as wiki links and other repository links as GitHub links, and builds the sidebar from `README.md`. Pull requests that touch the guides run the same conversion as a link check. The wiki is generated, so edits made there are replaced the next time it's published.
+
+To preview the pages locally:
+
+```sh
+python scripts/Publish-WikiGuide.py docs/guide artifacts/wiki --repository DashyNMS/server
+```
 
 ## Release notes
 
