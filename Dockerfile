@@ -2,7 +2,7 @@
 # remote pollers (DASHYNMS_MODE=probe). The upstream release comes from
 # sources/librenms.json; base images are pinned by digest.
 
-FROM composer/composer:2.9.8-bin@sha256:2cde59fd0009d0b4f0fa8532a189290352d9fe3d80fbcc3a887ac69b9eeeef27 AS composer
+FROM composer/composer:2.11.3-bin@sha256:2990de2e55e336422625cdac47b76dcf66a19e5b624d9c8b2f2c30a016242a58 AS composer
 
 # PHP runtime shared by the build and runtime stages.
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS php
