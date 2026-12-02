@@ -1,0 +1,99 @@
+# DashyNMS Server: full LibreNMS server with MariaDB and Redis.
+#
+#   cp .env.example .env    # then set the passwords
+#   docker compose up -d
+#
+# To use an existing MariaDB or Redis, remove "db" or "redis" from
+# COMPOSE_PROFILES in .env and set DB_* or REDIS_* to point at it.
+name: dashynms
+
+services:
+  server:
+    image: ${DASHYNMS_IMAGE:-ghcr.io/dashynms/server}:${DASHYNMS_VERSION:-26.11.0}
+    restart: unless-stopped
+    # The dispatcher lets running poller jobs finish before it exits.
+    stop_grace_period: 60s
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false
+      redis:
+        condition: service_healthy
+        required: false
+    environment:
+      DASHYNMS_MODE: full
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_KEY: ${APP_KEY:?set APP_KEY in .env}
+      TZ: ${TZ:-UTC}
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_DATABASE: ${DB_DATABASE:-librenms}
+      DB_USERNAME: ${DB_USERNAME:-librenms}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_DB: ${REDIS_DB:-0}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      RRDCACHED_ENABLE: ${RRDCACHED_ENABLE:-true}
+      RRDCACHED_LISTEN: ${RRDCACHED_LISTEN:-}
+      PHP_FPM_MAX_CHILDREN: ${PHP_FPM_MAX_CHILDREN:-8}
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+    volumes:
+      - librenms:/data
+    cap_drop: [ALL]
+    cap_add: [NET_RAW]
+
+  db:
+    image: mariadb:11.8.10@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
+    profiles: [db]
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-file-per-table=1
+      - --lower-case-table-names=0
+      - --innodb-buffer-pool-size=${DB_BUFFER_POOL_SIZE:-256M}
+      - --performance-schema=OFF
+    environment:
+      MARIADB_DATABASE: ${DB_DATABASE:-librenms}
+      MARIADB_USER: ${DB_USERNAME:-librenms}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: 1
+      MARIADB_AUTO_UPGRADE: "1"
+      TZ: ${TZ:-UTC}
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+      retries: 5
+
+  redis:
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    profiles: [redis]
+    restart: unless-stopped
+    # LibreNMS keeps caches, sessions and dispatcher queues here; nothing needs
+    # to survive a restart, so persistence is off and keys are never evicted.
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no --maxmemory "$$REDIS_MAXMEMORY" --maxmemory-policy noeviction
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      REDIS_MAXMEMORY: ${REDIS_MAXMEMORY:-128mb}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      start_interval: 1s
+      retries: 5
+
+volumes:
+  librenms:
+  db:

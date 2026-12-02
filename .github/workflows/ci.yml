@@ -19,10 +19,33 @@ jobs:
     name: Security
     uses: ./.github/workflows/security.yml
 
+  docker:
+    name: Docker image (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate the pinned LibreNMS release
+        run: python3 scripts/librenms_source.py
+      - name: Build the image
+        run: docker build --tag dashynms-server:ci .
+      - name: Boot the full and probe Compose stacks
+        run: tests/smoke/compose-smoke.sh dashynms-server:ci
+
   result:
     name: CI result
     if: always()
-    needs: [security]
+    needs: [security, docker]
     runs-on: ubuntu-latest
     steps:
       - name: Require every job

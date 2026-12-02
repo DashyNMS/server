@@ -19,11 +19,35 @@ CodeQL analyses Python and GitHub Actions on pull requests, pushes to `main` and
 
 Dependabot checks pinned requirements and workflow action SHAs weekly. Keep write permissions scoped to publishing jobs, disable saved checkout credentials (`persist-credentials: false`) unless an explicit push exception is recorded in `.github/repository-config.json`, and keep workflow PR approval permissions disabled. Report vulnerabilities privately under [SECURITY.md](../SECURITY.md).
 
+## Container image
+
+The [`Dockerfile`](../Dockerfile) builds one image for both modes. Its files live in `docker/rootfs/`:
+
+- `usr/local/bin/dashynms-entrypoint` checks the settings, writes `/run/dashynms/.env`, waits for MariaDB and Redis, runs migrations in full mode, then starts `s6-svscan` with the services for the mode.
+- `usr/local/bin/healthcheck` is the mode-aware healthcheck.
+- `etc/dashynms/services/` holds the s6 run scripts for Nginx, PHP-FPM, the dispatcher, the scheduler and rrdcached.
+- `usr/local/lib/dashynms/config.php` is the LibreNMS `config.php`. It reads the generated `.env` and then includes any PHP files in `/data/config`.
+
+Build the image and run the Compose smoke test:
+
+```sh
+docker build --tag dashynms-server:dev .
+tests/smoke/compose-smoke.sh dashynms-server:dev
+```
+
+The smoke test renders every Compose template, starts the full stack, waits for a healthy server, runs LibreNMS validation, then starts a probe on the same network and waits for it to become healthy. Set `KEEP_STACK=1` to leave the containers running afterwards.
+
+### Updating pinned inputs
+
+- **LibreNMS release:** update `tag`, `commit` and `published_at` in `sources/librenms.json`. Take the commit from `gh api repos/librenms/librenms/commits/<tag> --jq .sha`. Run `python scripts/librenms_source.py` and the unit tests. The commit is a public hash, so replace its reviewed entry in `.secrets.baseline` with the new value.
+- **Base images:** change the `*_IMAGE` arguments in the `Dockerfile` and the MariaDB and Redis images in `compose/full/compose.yml`. Always include the tag and its `@sha256:` digest.
+- **Dispatcher Python packages:** pin the version in `docker/requirements-dispatcher.txt` and put the wheel's SHA-256 from PyPI in `docker/dispatcher-wheels.sha256`. The build stops if a downloaded wheel does not match.
+
 ## Workflows and protection
 
 | Workflow | When |
 | --- | --- |
-| **CI** (`ci.yml`) | Every pull request; `CI result` is the required check before merging |
+| **CI** (`ci.yml`) | Every pull request; `CI result` is the required check before merging. It runs the security workflow and builds and smoke-tests the image natively on amd64 and arm64 |
 | **Security** (`security.yml`) | Called by CI, on `main`, weekly on Mondays and by manual dispatch |
 | **CodeQL** (`codeql.yml`) | Pull requests, `main` and weekly on Mondays |
 | **Issue metadata** (`issue-metadata.yml`) | Newly opened or reclassified issues and manual checks |
