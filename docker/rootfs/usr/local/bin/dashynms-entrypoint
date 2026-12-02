@@ -31,6 +31,9 @@ if [ "$DASHYNMS_MODE" = full ]; then
     rrdcached_local=true
     RRDCACHED_SERVER="$DASHYNMS_RRDCACHED_SOCKET"
   fi
+  if [ -n "${DASHYNMS_BOOTSTRAP_API_TOKEN_FILE:-}" ] && [ -z "${DASHYNMS_BOOTSTRAP_ADMIN_PASSWORD_FILE:-}" ]; then
+    die "DASHYNMS_BOOTSTRAP_API_TOKEN_FILE also needs DASHYNMS_BOOTSTRAP_ADMIN_PASSWORD_FILE, so the server has an administrator."
+  fi
 else
   require APP_KEY "Copy APP_KEY from the full server so both decrypt the same data."
   require RRDCACHED_SERVER "Set it to the central rrdcached address, for example rrd.example.net:42217."

@@ -1,0 +1,24 @@
+# Opt-in first-boot helper. On a new installation it creates the first
+# administrator and a read-only API user holding the token DashyNMS apps use:
+#
+#   docker compose -f compose.yml -f compose.bootstrap.yml up -d
+#
+# Put the administrator password and the API token in the files below, each
+# readable by UID 1000. To skip the API user, delete DASHYNMS_BOOTSTRAP_API_TOKEN_FILE
+# and both bootstrap_api_token entries. Once LibreNMS has users
+# the helper does nothing, so you can stop using this file after the first start.
+services:
+  server:
+    environment:
+      DASHYNMS_BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      DASHYNMS_BOOTSTRAP_ADMIN_PASSWORD_FILE: /run/secrets/bootstrap_admin_password
+      DASHYNMS_BOOTSTRAP_API_TOKEN_FILE: /run/secrets/bootstrap_api_token
+    secrets:
+      - bootstrap_admin_password
+      - bootstrap_api_token
+
+secrets:
+  bootstrap_admin_password:
+    file: ./secrets/admin-password
+  bootstrap_api_token:
+    file: ./secrets/dashynms-api-token
