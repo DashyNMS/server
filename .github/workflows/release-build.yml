@@ -86,4 +86,4 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "DashyNMS Server $VERSION" --notes-file notes.md --latest
+            --title "$VERSION" --notes-file notes.md --latest

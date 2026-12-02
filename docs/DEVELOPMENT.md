@@ -63,7 +63,7 @@ tests/scan-image.sh dashynms-server:dev
 | **CodeQL** (`codeql.yml`) | Pull requests, `main` and weekly on Mondays |
 | **Issue metadata** (`issue-metadata.yml`) | Newly opened or reclassified issues and manual checks |
 | **Link dependency issue** (`link-dependency-issue.yml`) | Links Dependabot PRs to the configured `DEPENDENCY_MAINTENANCE_ISSUE` |
-| **LibreNMS release** (`librenms-release.yml`) | Daily, by manual dispatch and when a change to `sources/librenms.json` reaches `main`. Opens a pull request pinning a newer stable LibreNMS release and merges it once CI passes. When `main` pins a release with no GitHub Release here, publishes `<version>` and `latest` and creates release `v<version>` |
+| **LibreNMS release** (`librenms-release.yml`) | Daily, by manual dispatch and when a change to `sources/librenms.json` reaches `main`. Opens a pull request pinning a newer stable LibreNMS release and merges it once CI passes. When `main` pins a release with no GitHub Release here, publishes `<version>` and `latest` and creates release `v<version>`, titled `<version>` |
 | **Edge build** (`edge-build.yml`) | Every push to `main`, or by manual dispatch. Moves the `edge` tag to `main` |
 | **Release build** (`release-build.yml`) | Manual dispatch from `main` for a DashyNMS-only release of the pinned, already-published LibreNMS release: `<version>-server.<N>`, which also moves `latest` |
 | **Publish image** (`image.yml`) | Called by the three publishing workflows after the security workflow passes |
@@ -85,9 +85,9 @@ Publishing needs these repository settings:
 
 Branch protection on `main` requires pull requests, a passing `CI result` check and disallows force-pushes and deletions. The `CodeQL security findings` ruleset blocks new high/critical CodeQL alerts on `main`.
 
-## Operator guides and wiki
+## Guides and wiki
 
-The operator guides live in [`docs/guide`](guide/README.md), so they are reviewed in the same pull request as the behaviour they describe. Update them when a change alters what operators configure or see. Use inline Markdown links and fenced code blocks; the shared wiki converter does not support reference-style links or indented code blocks. Every page needs a unique `# Title` and a link from `docs/guide/README.md`.
+The guides live in [`docs/guide`](guide/README.md), so they are reviewed in the same pull request as the behaviour they describe. Update them when a change alters what operators configure or see. Use inline Markdown links and fenced code blocks; the shared wiki converter does not support reference-style links or indented code blocks. Every page needs a unique `# Title` and a link from `docs/guide/README.md`.
 
 The **Wiki** workflow copies them to the [repository wiki](https://github.com/DashyNMS/server/wiki) whenever they change on `main`. `scripts/Publish-WikiGuide.py` is a shared helper from DashyNMS/.github: it names each page after its title, turns `README.md` into Home, rewrites links between guides as wiki links and other repository links as GitHub links, and builds the sidebar from `README.md`. Pull requests that touch the guides run the same conversion as a link check. The wiki is generated, so edits made there are replaced the next time it's published.
 
