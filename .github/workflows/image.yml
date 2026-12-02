@@ -1,0 +1,189 @@
+name: Publish image
+
+# Called by the edge, LibreNMS release and release build workflows once
+# security has passed. Each architecture builds natively, boots the Compose
+# smoke test and passes the image scan before anything is pushed. Then one
+# multi-arch manifest is tagged on GHCR and Docker Hub and attested.
+on:
+  workflow_call:
+    inputs:
+      tags:
+        description: "Space-separated tags, for example '26.11.0 latest'"
+        required: true
+        type: string
+      immutable:
+        description: "Tag that must not be published yet, for example 26.11.0"
+        required: false
+        type: string
+        default: ""
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  GHCR_IMAGE: ghcr.io/dashynms/server
+  DOCKERHUB_IMAGE: docker.io/dashynms/server
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate the pinned LibreNMS release
+        run: python3 scripts/librenms_source.py
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Signed attestations are added below, so BuildKit's own are left out and
+      # each architecture's digest is a plain image manifest.
+      - name: Build the image
+        run: docker buildx build --provenance=false --sbom=false --load --tag dashynms-server:ci .
+      - name: Boot the full and probe Compose stacks
+        run: tests/smoke/compose-smoke.sh dashynms-server:ci
+      - name: Scan the image and write its SBOM
+        run: tests/scan-image.sh dashynms-server:ci artifacts/scan
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # The builder still holds every layer, so this pushes the tested image
+      # without rebuilding it.
+      - name: Push the tested image by digest
+        id: push
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker buildx build --provenance=false --sbom=false --platform "linux/$ARCH" \
+            --output "type=image,\"name=$GHCR_IMAGE,$DOCKERHUB_IMAGE\",push-by-digest=true,name-canonical=true,push=true" \
+            --metadata-file artifacts/metadata.json .
+          digest="$(jq -er '."containerimage.digest"' artifacts/metadata.json)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          mkdir -p artifacts/digests
+          echo "$digest" > "artifacts/digests/$ARCH"
+      - name: Attest the SBOM on GHCR
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.GHCR_IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: artifacts/scan/sbom.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the SBOM on Docker Hub
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.DOCKERHUB_IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: artifacts/scan/sbom.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.arch }}-${{ github.run_id }}
+          path: artifacts/digests/${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Tag and attest
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*-${{ github.run_id }}
+          path: digests
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Refuse to overwrite a published version
+        if: inputs.immutable != ''
+        env:
+          IMMUTABLE: ${{ inputs.immutable }}
+        run: |
+          for image in "$GHCR_IMAGE" "$DOCKERHUB_IMAGE"; do
+            if found="$(docker buildx imagetools inspect --raw "$image:$IMMUTABLE" 2>&1)"; then
+              echo "::error::$image:$IMMUTABLE is already published; published versions are immutable."
+              exit 1
+            elif ! grep -qiE 'not found|manifest unknown' <<<"$found"; then
+              echo "$found"
+              echo "::error::Could not confirm $image:$IMMUTABLE is unpublished."
+              exit 1
+            fi
+          done
+      - name: Tag the multi-arch image
+        id: manifest
+        env:
+          TAGS: ${{ inputs.tags }}
+        run: |
+          args=()
+          for tag in $TAGS; do
+            [[ "$tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || { echo "::error::Invalid tag: $tag"; exit 1; }
+            args+=(--tag "$GHCR_IMAGE:$tag" --tag "$DOCKERHUB_IMAGE:$tag")
+          done
+          [ "${#args[@]}" -gt 0 ]
+          docker buildx imagetools create "${args[@]}" "$GHCR_IMAGE@$(cat digests/amd64)" "$GHCR_IMAGE@$(cat digests/arm64)"
+          first="${TAGS%% *}"
+          digest="$(docker buildx imagetools inspect "$GHCR_IMAGE:$first" --format '{{json .Manifest}}' | jq -er .digest)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Published"
+            for tag in $TAGS; do echo "- \`$GHCR_IMAGE:$tag\` and \`$DOCKERHUB_IMAGE:$tag\`"; done
+            echo
+            echo "Digest: \`$digest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Attest build provenance on GHCR
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.GHCR_IMAGE }}
+          subject-digest: ${{ steps.manifest.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest build provenance on Docker Hub
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.DOCKERHUB_IMAGE }}
+          subject-digest: ${{ steps.manifest.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false

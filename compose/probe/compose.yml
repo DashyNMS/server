@@ -16,6 +16,7 @@ services:
     environment:
       DASHYNMS_MODE: probe
       APP_KEY: ${APP_KEY:?copy APP_KEY from the full server into .env}
+      NODE_ID: ${NODE_ID:-}
       TZ: ${TZ:-UTC}
       DB_HOST: ${DB_HOST:?set DB_HOST in .env}
       DB_PORT: ${DB_PORT:-3306}

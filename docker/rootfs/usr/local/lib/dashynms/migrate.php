@@ -1,6 +1,7 @@
 <?php
-// Run LibreNMS migrations while holding a MariaDB named lock, so only one
-// full-mode container migrates at a time. Prints the number of users.
+// Run LibreNMS migrations, and the opt-in first-boot helper, while holding a
+// MariaDB named lock, so only one full-mode container does so at a time.
+// Prints the number of users.
 require __DIR__ . '/env.php';
 
 $timeout = max(1, (int) ($argv[1] ?? 300));
@@ -33,6 +34,13 @@ try {
     // Probes share the dispatcher work through Redis, which LibreNMS only
     // allows when distributed polling is enabled in the database.
     dashynms_run(['php', 'lnms', 'config:set', '--no-interaction', '--no-ansi', 'distributed_poller', 'true']);
+    if (getenv('DASHYNMS_BOOTSTRAP_ADMIN_PASSWORD_FILE')) {
+        if ((int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() === 0) {
+            dashynms_run(['php', __DIR__ . '/bootstrap.php']);
+        } else {
+            dashynms_log('first-boot helper skipped: LibreNMS already has users');
+        }
+    }
 } finally {
     $pdo->query('SELECT RELEASE_LOCK(' . $pdo->quote('dashynms.migrate') . ')');
 }

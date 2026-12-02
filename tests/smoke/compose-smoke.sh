@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Boot the full Compose stack, then a probe joined to it, and check both become
-# healthy. Usage: tests/smoke/compose-smoke.sh [image]   (default dashynms-server:dev)
+# Boot the full Compose stack with the first-boot helper, then a probe joined to
+# it, and check both become healthy. Usage: tests/smoke/compose-smoke.sh [image]   (default dashynms-server:dev)
 # Set KEEP_STACK=1 to leave the containers running afterwards.
 set -euo pipefail
 
@@ -12,7 +12,7 @@ work="$(mktemp -d)"
 project="dashynms-smoke-$(openssl rand -hex 4)"
 export SMOKE_NETWORK="${project}_default"
 full=(docker compose --project-name "$project" --project-directory "$root/compose/full"
-  --env-file "$work/full.env" -f "$root/compose/full/compose.yml")
+  --env-file "$work/full.env" -f "$root/compose/full/compose.yml" -f "$root/compose/full/compose.bootstrap.yml")
 probe=(docker compose --project-name "$project-probe" --project-directory "$root/compose/probe"
   --env-file "$work/probe.env" -f "$root/compose/probe/compose.yml" -f "$root/tests/smoke/probe-network.yml")
 
@@ -37,6 +37,13 @@ secret() { openssl rand -hex 24; }
 app_key="base64:$(openssl rand -base64 32)"
 db_password="$(secret)"
 redis_password="$(secret)"
+admin_password="$(secret)"
+api_token="$(openssl rand -hex 32)"
+# Compose mounts secret files with their host owner, so UID 1000 must read them.
+mkdir -p "$work/secrets"
+printf '%s\n' "$admin_password" >"$work/secrets/admin-password"
+printf '%s\n' "$api_token" >"$work/secrets/dashynms-api-token"
+chmod 0644 "$work/secrets/"*
 
 cat >"$work/full.env" <<EOF
 COMPOSE_PROFILES=db,redis
@@ -58,9 +65,13 @@ DB_PASSWORD=$db_password
 REDIS_HOST=redis
 REDIS_PASSWORD=$redis_password
 RRDCACHED_SERVER=server:42217
+NODE_ID=smoke-probe.example.net
 EOF
 
 echo "Checking every Compose template renders"
+# The bootstrap overlay reads ./secrets beside the templates; point it at the test's.
+sed "s|\./secrets/|$work/secrets/|" "$root/compose/full/compose.bootstrap.yml" >"$work/compose.bootstrap.yml"
+full[-1]="$work/compose.bootstrap.yml"
 "${full[@]}" config -q
 "${full[@]}" -f "$root/compose/full/compose.remote-probes.yml" config -q
 "${probe[@]}" config -q
@@ -112,6 +123,25 @@ until "${full[@]}" exec -T server php validate.php -m database,php,webserver,con
 done
 cat "$work/validate.txt"
 
+echo "Checking the first-boot helper"
+api() { curl -s -o /dev/null -w '%{http_code}' -H "X-Auth-Token: $api_token" "$@"; }
+code="$(api "http://127.0.0.1:${SMOKE_HTTP_PORT:-18080}/api/v0/system")"
+[ "$code" = 200 ] || { echo "expected the bootstrap API token to read the API, got HTTP $code" >&2; exit 1; }
+code="$(api -X POST -d '{"hostname":"device.example.net"}' "http://127.0.0.1:${SMOKE_HTTP_PORT:-18080}/api/v0/devices")"
+[ "$code" = 403 ] || { echo "expected the bootstrap API token to be read-only, got HTTP $code" >&2; exit 1; }
+users="$("${full[@]}" exec -T db mariadb -u librenms -p"$db_password" -N -e "SELECT username FROM users ORDER BY username" librenms | tr '\n' ' ')"
+[ "$users" = "admin dashynms " ] || { echo "expected the users admin and dashynms, got: $users" >&2; exit 1; }
+"${full[@]}" restart server >/dev/null
+started=$SECONDS
+wait_healthy "$server"
+"${full[@]}" logs --no-color server >"$work/server.log"
+grep -q 'first-boot helper skipped: LibreNMS already has users' "$work/server.log" ||
+  { echo "the first-boot helper did not leave the existing users alone on restart" >&2; exit 1; }
+if grep -qF -e "$admin_password" -e "$api_token" "$work/server.log"; then
+  echo "the server log contains a bootstrap secret" >&2
+  exit 1
+fi
+
 echo "Starting the probe"
 started=$SECONDS
 "${probe[@]}" up -d --quiet-pull
@@ -124,6 +154,10 @@ until "${probe[@]}" logs --no-color probe | grep -q 'redis locks and queues'; do
   [ "$SECONDS" -lt "$deadline" ] || { echo "probe dispatcher did not start" >&2; exit 1; }
   sleep 2
 done
+echo "Checking the probe kept the node ID from .env"
+"${probe[@]}" exec -T probe grep -qxF "NODE_ID='smoke-probe.example.net'" /run/dashynms/.env \
+  || { echo "probe did not use NODE_ID from .env" >&2; exit 1; }
+
 echo "Memory use just after start:"
 docker stats --no-stream --format '  {{.Name}}: {{.MemUsage}}' "$server" "$probe_container"
 echo "Smoke test passed: full server and probe are healthy"

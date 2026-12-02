@@ -18,3 +18,6 @@ artifacts/
 
 # Compose templates ship documented examples
 !compose/*/.env.example
+
+# First-boot helper secrets (compose.bootstrap.yml)
+compose/*/secrets/
