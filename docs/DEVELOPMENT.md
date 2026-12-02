@@ -13,7 +13,7 @@ python scripts/repository_policy.py
 python scripts/security_check.py
 ```
 
-This tests the repository policy helpers, validates workflow permissions, action SHA pins and shared standards parity, audits tracked `requirements*.txt` files with `pip-audit`, runs Bandit on `scripts/` (and `tools/` once added) at medium/high severity, and scans tracked files with `detect-secrets`. Reports are written to git-ignored `artifacts/security/`.
+This tests the repository policy helpers, validates workflow permissions, action SHA pins and shared standards parity, audits tracked `requirements*.txt` files with `pip-audit`, runs Bandit on `scripts/` and `tools/` at medium/high severity, and scans tracked files with `detect-secrets`. Reports are written to git-ignored `artifacts/security/`.
 
 CodeQL analyses Python and GitHub Actions on pull requests, pushes to `main` and weekly on Mondays.
 
@@ -48,7 +48,7 @@ tests/scan-image.sh dashynms-server:dev
 
 ### Updating pinned inputs
 
-- **LibreNMS release:** update `tag`, `commit` and `published_at` in `sources/librenms.json`. Take the commit from `gh api repos/librenms/librenms/commits/<tag> --jq .sha`. Run `python scripts/librenms_source.py` and the unit tests. The commit is a public hash, so replace its reviewed entry in `.secrets.baseline` with the new value.
+- **LibreNMS release:** the LibreNMS release workflow opens this pull request itself. By hand, update `tag`, `commit` and `published_at` in `sources/librenms.json`, taking the commit from `gh api repos/librenms/librenms/commits/<tag> --jq .sha`, then run `python scripts/librenms_source.py` and the unit tests. `tools/security_filters.py` tells the secret scan that the pinned commit is a public hash.
 - **Base images:** Dependabot proposes new tags and digests for the `FROM` lines in the `Dockerfile` and the MariaDB and Redis images in `compose/full/compose.yml`. Always include the tag and its `@sha256:` digest, and keep `FROM` lines literal because Dependabot does not follow build arguments.
 - **Lint and scan tools:** update the image constants at the top of `tests/lint.sh` and `tests/scan-image.sh`. Take the digest from `docker buildx imagetools inspect <image>:<tag>`.
 - **Dispatcher Python packages:** pin the version in `docker/requirements-dispatcher.txt` and put the wheel's SHA-256 from PyPI in `docker/dispatcher-wheels.sha256`. The build stops if a downloaded wheel does not match.
@@ -62,6 +62,24 @@ tests/scan-image.sh dashynms-server:dev
 | **CodeQL** (`codeql.yml`) | Pull requests, `main` and weekly on Mondays |
 | **Issue metadata** (`issue-metadata.yml`) | Newly opened or reclassified issues and manual checks |
 | **Link dependency issue** (`link-dependency-issue.yml`) | Links Dependabot PRs to the configured `DEPENDENCY_MAINTENANCE_ISSUE` |
+| **LibreNMS release** (`librenms-release.yml`) | Daily, by manual dispatch and when a change to `sources/librenms.json` reaches `main`. Opens a pull request pinning a newer stable LibreNMS release and merges it once CI passes. When `main` pins a release with no GitHub Release here, publishes `<version>` and `latest` and creates release `v<version>` |
+| **Edge build** (`edge-build.yml`) | Every push to `main`, or by manual dispatch. Moves the `edge` tag to `main` |
+| **Release build** (`release-build.yml`) | Manual dispatch from `main` for a DashyNMS-only release of the pinned, already-published LibreNMS release: `<version>-server.<N>`, which also moves `latest` |
+| **Publish image** (`image.yml`) | Called by the three publishing workflows after the security workflow passes |
+
+### Publishing
+
+Images go to `ghcr.io/dashynms/server` and `docker.io/dashynms/server`. `image.yml` builds each architecture natively, runs the Compose smoke test and the image scan, then pushes the tested image by digest. It joins both architectures under one manifest with every requested tag, and attests build provenance and each architecture's SPDX SBOM on both registries. Check them with `gh attestation verify oci://ghcr.io/dashynms/server:<tag> --owner DashyNMS`.
+
+Version tags and `v<version>` releases are immutable: the workflows stop rather than replace one. If a publication fails after its version tag was pushed, review it by hand instead of re-running. `latest` follows the newest production release and `edge` follows `main`.
+
+`tools/upstream_release.py` plans this work: `plan` compares the pin with LibreNMS and this repository's releases, `pin <version>` writes a newer release to the lock file, and `fix <version>` checks a DashyNMS-only version. `tools/release_notes.py` checks `docs/releases/next.md` in CI and writes each GitHub Release's notes from it. After a release, move its lines into `docs/releases/<version>.md` and clear `next.md` in a `docs(release)` pull request.
+
+Publishing needs these repository settings:
+
+- **Secrets** `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`: a Docker Hub account and an access token with read and write access to `dashynms/server`. GHCR uses the workflow's own token.
+- **Variable** `RELEASE_APP_CLIENT_ID` and **secret** `RELEASE_APP_PRIVATE_KEY`: a GitHub App installed on this repository with read and write access to contents and pull requests. It opens pin updates, because pull requests opened with the workflow's token don't run CI.
+- **Allow auto-merge**, so pin updates merge once `CI result` passes.
 
 Branch protection on `main` requires pull requests, a passing `CI result` check and disallows force-pushes and deletions. The `CodeQL security findings` ruleset blocks new high/critical CodeQL alerts on `main`.
 
