@@ -6,7 +6,7 @@ DashyNMS Desktop, Mobile and MCP talk to the LibreNMS API on your server. Each n
 
 - The apps need to reach the address in `APP_URL`. If they run on other machines, [publish the web UI](full-server.md#publish-the-web-ui) first. Phones away from your network need a VPN.
 - Get an API token. Either:
-  - use the read-only token from the [first-boot helper](first-boot-helper.md), or
+  - use the token from the [first-boot helper](first-boot-helper.md), or
   - create one in LibreNMS: open the settings menu, then **API → API Tokens**, and create a token for the user the app should act as.
 
 A token for a `global-read` user, such as the first-boot helper's, can see everything and can't change devices, settings, users or alerts, which suits DashyNMS MCP and dashboards. LibreNMS still lets such a token add event log entries and ask for a device to be rediscovered, so treat it as a secret like any other token. To acknowledge alerts or change anything from Desktop or Mobile, use a token for a user that's allowed to.
@@ -25,7 +25,7 @@ Open the app, enter the server's address and paste a token. If Desktop is alread
 
 ## DashyNMS MCP
 
-Set `LIBRENMS_URL` to the server's address and `LIBRENMS_TOKEN` to a read-only token. For example, with Claude Code:
+Set `LIBRENMS_URL` to the server's address and `LIBRENMS_TOKEN` to a token for a `global-read` user. For example, with Claude Code:
 
 ```sh
 claude mcp add dashynms -e LIBRENMS_URL=https://librenms.example.net -e LIBRENMS_TOKEN=your-token -- docker run -i --rm -e LIBRENMS_URL -e LIBRENMS_TOKEN ghcr.io/dashynms/mcp:latest

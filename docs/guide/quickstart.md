@@ -41,7 +41,7 @@ This starts a full LibreNMS server on one host, with MariaDB and Redis in their 
 
 5. Open <http://localhost:8080> and create the first administrator account.
 
-To create the administrator without the web installer, and a read-only API token for DashyNMS apps at the same time, use the [first-boot helper](first-boot-helper.md) on the first start instead.
+To create the administrator without the web installer, and a `global-read` API token for DashyNMS apps at the same time, use the [first-boot helper](first-boot-helper.md) on the first start instead.
 
 ## Next steps
 

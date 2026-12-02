@@ -10,7 +10,7 @@ These guides cover deploying and running LibreNMS with the DashyNMS Server image
 ## Deploy
 
 - [Full server](full-server.md): settings, publishing the web UI, and your own LibreNMS settings.
-- [First-boot helper](first-boot-helper.md): create the first administrator and a read-only API token without the web installer.
+- [First-boot helper](first-boot-helper.md): create the first administrator and a `global-read` API token without the web installer.
 - [Remote probes](remote-probes.md): poll remote sites with probes that report to a central server.
 - [Existing MariaDB and Redis](existing-database-and-redis.md): use database and Redis servers you already run.
 - [Syslog and SNMP traps](syslog-and-snmp-traps.md): what the image does and doesn't receive.
