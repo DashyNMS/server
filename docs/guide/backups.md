@@ -40,13 +40,13 @@ Polling pauses while the server is stopped, so graphs show a short gap.
    docker compose up -d db
    ```
 
-2. Check the database backup is complete, then load it:
+2. Decompress the database backup, then load it only if that worked:
 
    ```sh
-   gunzip -t librenms-db.sql.gz && gunzip -c librenms-db.sql.gz | docker compose exec -T db sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"'
+   gunzip -k librenms-db.sql.gz && docker compose exec -T db sh -c 'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' < librenms-db.sql
    ```
 
-   If `gunzip -t` reports an error, the backup is damaged: stop and use another.
+   If either command reports an error, stop: don't start the server on a partly restored database. Fix the problem or use another backup, and restore again from step 1 with empty volumes.
 
 3. Restore the data volume:
 

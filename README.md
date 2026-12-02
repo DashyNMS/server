@@ -30,7 +30,7 @@ Images are published for `linux/amd64` and `linux/arm64` at `ghcr.io/dashynms/se
 - A start-up that waits for MariaDB and Redis, applies database migrations one container at a time, and never runs a recursive `chown` over your RRD files.
 - A healthcheck that matches the mode. A full server must answer web requests through PHP-FPM and show a recent dispatcher heartbeat. A probe must show a recent heartbeat and reach the database and Redis.
 - Compose templates for a full server, with bundled or existing MariaDB and Redis, and for a probe.
-- An optional first-boot helper that creates the first administrator and a read-only API token for DashyNMS apps from secret files.
+- An optional first-boot helper that creates the first administrator and an API token for DashyNMS apps on a `global-read` user from secret files.
 
 ## Run a full server
 
