@@ -1,0 +1,151 @@
+name: LibreNMS release
+
+# Daily, and by hand: when LibreNMS publishes a newer stable release, open a
+# pull request pinning it and let it merge once CI passes. When main pins a
+# release that isn't published here yet, publish <version> and latest with a
+# matching GitHub Release. Merging a pin update starts the publication at once.
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [sources/librenms.json]
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan
+    if: github.repository == 'DashyNMS/server' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      publish: ${{ steps.plan.outputs.publish }}
+      bump: ${{ steps.plan.outputs.bump }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the pin with LibreNMS and this repository's releases
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/upstream_release.py plan
+
+  bump:
+    name: Open the pin update
+    needs: plan
+    if: needs.plan.outputs.bump == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Pull requests opened with GITHUB_TOKEN don't run CI, so the release app opens it.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Pin the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: python3 tools/upstream_release.py pin "$VERSION"
+      # The contents API commits on GitHub's side, so no credentials are saved in the checkout.
+      - name: Open the pull request and merge it once CI passes
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          ISSUE: ${{ vars.DEPENDENCY_MAINTENANCE_ISSUE }}
+        run: |
+          [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]] || { echo "::error::DEPENDENCY_MAINTENANCE_ISSUE must be an issue number"; exit 1; }
+          branch="release/librenms-$VERSION"
+          title="build(deps): update LibreNMS to $VERSION"
+          # The plan found no pull request for this release, so any branch is left from a failed attempt.
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch" >/dev/null 2>&1 || true
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/heads/$branch" -f "sha=$GITHUB_SHA" >/dev/null
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/sources/librenms.json" \
+            -f "message=$title" -f "branch=$branch" \
+            -f "sha=$(git rev-parse "$GITHUB_SHA:sources/librenms.json")" \
+            -f "content=$(base64 -w0 sources/librenms.json)" >/dev/null
+          url="$(gh pr create --base main --head "$branch" --title "$title" --body "Refs #$ISSUE
+
+          Pins the official LibreNMS $VERSION release (https://github.com/librenms/librenms/releases/tag/$VERSION) in \`sources/librenms.json\`. CI builds and smoke-tests the image from it. Merging publishes \`$VERSION\` and \`latest\` to GHCR and Docker Hub with a matching GitHub Release.")"
+          gh pr merge --auto --squash "$url"
+          echo "Opened $url" >> "$GITHUB_STEP_SUMMARY"
+
+  security:
+    name: Security
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    uses: ./.github/workflows/security.yml
+
+  notes:
+    name: Release notes
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Before anything is pushed, so bad notes can't leave images without a release.
+      - name: Write the release notes
+        env:
+          VERSION: ${{ needs.plan.outputs.tag }}
+        run: python3 tools/release_notes.py --version "$VERSION" --output artifacts/notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes-${{ github.run_id }}
+          path: artifacts/notes.md
+          if-no-files-found: error
+          retention-days: 14
+
+  image:
+    name: Image
+    needs: [plan, security, notes]
+    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      tags: ${{ needs.plan.outputs.tag }} latest
+      immutable: ${{ needs.plan.outputs.tag }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  release:
+    name: GitHub Release
+    needs: [plan, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes-${{ github.run_id }}
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.tag }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$VERSION" --notes-file notes.md --latest

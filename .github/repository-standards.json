@@ -22,6 +22,8 @@
     ".github/CODEOWNERS": "58ce2b585838dd21da6b0400e86d791ed42b453b68d69c331758938f93dd1a1d",
     "docs/REPOSITORY-STANDARDS.md": "b90856ddcae80189043ffd44fb07ee72cedc11f2f675ae628aa79c0c51892c3e"
   },
-  "helpers": {},
+  "helpers": {
+    "scripts/Publish-WikiGuide.py": "d576c1b45d8afdaa5462507629edf54e96e0b38b7497708480436fd8256e19f7"
+  },
   "claude_sha256": "5ecfb916e962347926600d904c94af430cdf8d2a6731982cdb4aa56eae4e25b0"
 }

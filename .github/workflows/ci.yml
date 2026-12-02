@@ -29,6 +29,8 @@ jobs:
           persist-credentials: false
       - name: Lint the Dockerfile and shell scripts
         run: tests/lint.sh
+      - name: Check the release notes
+        run: python3 tools/release_notes.py
 
   docker:
     name: Docker image (${{ matrix.arch }})
