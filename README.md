@@ -20,7 +20,7 @@
 
 DashyNMS Server packages [LibreNMS](https://www.librenms.org/) for fast, low-overhead deployment, designed to pair cleanly with [DashyNMS desktop](https://github.com/DashyNMS/desktop), [DashyNMS Mobile](https://github.com/DashyNMS/mobile) and [DashyNMS MCP](https://github.com/DashyNMS/mcp).
 
-Images are published for `linux/amd64` and `linux/arm64` at `ghcr.io/dashynms/server` and `docker.io/dashynms/server`, tagged with the LibreNMS version they contain. The [operator guide](https://github.com/DashyNMS/server/wiki) covers deployment, remote probes, backups, upgrades and troubleshooting.
+Images are published for `linux/amd64` and `linux/arm64` at `ghcr.io/dashynms/server` and `docker.io/dashynms/server`, tagged with the LibreNMS version they contain. The [guide](https://github.com/DashyNMS/server/wiki) covers deployment, remote probes, backups, upgrades and troubleshooting.
 
 ## What you get
 

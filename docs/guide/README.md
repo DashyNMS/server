@@ -1,6 +1,14 @@
-# DashyNMS Server operator guide
+# DashyNMS Server guide
 
-These guides cover deploying and running LibreNMS with the DashyNMS Server image, from the first start to upgrades and backups. Every example uses the Compose templates in this repository, and every address and hostname is a placeholder.
+<img src="https://dashynms.pckp.net/assets/img/favicon.svg" alt="DashyNMS" width="80" height="80">
+
+**Simply deploy LibreNMS in your environment.**
+
+Run a full LibreNMS server or a remote probe from one low-overhead image, kept in step with official LibreNMS releases. This guide walks you through deploying and running it, from the first start to upgrades and backups.
+
+[Website](https://dashynms.pckp.net/) · [Releases](https://github.com/DashyNMS/server/releases) · [Report a problem](https://github.com/DashyNMS/server/issues)
+
+Every example uses the Compose templates in this repository, and every address and hostname is a placeholder.
 
 ## Get started
 
@@ -21,3 +29,5 @@ These guides cover deploying and running LibreNMS with the DashyNMS Server image
 - [Backups](backups.md): what to back up and how to restore it.
 - [Upgrades](upgrades.md): move to a new LibreNMS release.
 - [Troubleshooting](troubleshooting.md): start-up errors, health checks and LibreNMS validation.
+
+If something is missing from this guide, [open an issue](https://github.com/DashyNMS/server/issues) with what you were trying to do. For a security problem, use the [security reporting instructions](../../SECURITY.md).

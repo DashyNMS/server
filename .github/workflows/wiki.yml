@@ -1,6 +1,6 @@
 name: Wiki
 
-# The operator guides are written in docs/guide, where they are reviewed with the files
+# The guides are written in docs/guide, where they are reviewed with the files
 # they describe, and copied to the repository wiki for people to read.
 # Pull requests only check that every link in the guide resolves.
 on:
@@ -89,5 +89,5 @@ jobs:
             exit 0
           fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "docs: update the operator guides from ${GITHUB_SHA::7}"
+            commit -m "docs: update the guides from ${GITHUB_SHA::7}"
           git push
