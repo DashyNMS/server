@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+import tempfile
 import unittest
 
 path = Path(__file__).resolve().parents[2] / 'tools/release_notes.py'
@@ -30,6 +31,12 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertTrue(body.startswith('## New\n\n- **A:** new (#1).\n\n---\n\nDashyNMS Server 26.11.0, built from LibreNMS 26.11.0'))
         self.assertIn('`ghcr.io/dashynms/server:26.11.0`', body)
         self.assertIn('`docker.io/dashynms/server:26.11.0`', body)
+
+    def test_writes_notes_into_a_new_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'artifacts/notes.md'
+            self.assertEqual(notes.main(['--version', '26.11.0', '--output', str(output)]), 0)
+            self.assertIn('DashyNMS Server 26.11.0', output.read_text(encoding='utf-8'))
 
     def test_release_without_changes_has_only_the_summary(self):
         body = notes.release_notes('26.11.0-server.1', '## New\n\n## Fixed\n', LOCK)

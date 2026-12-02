@@ -65,6 +65,7 @@ def main(argv=None):
     try:
         text = NEXT.read_text(encoding="utf-8")
         if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(release_notes(args.version, text, librenms_source.load()), encoding="utf-8", newline="\n")
         else:
             sections(text)

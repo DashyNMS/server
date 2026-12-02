@@ -77,9 +77,11 @@ def release_plan(repository, lock, fetch=api):
         raise ValueError(f"Tag v{pinned} exists without a release; review the incomplete publication before retrying")
     plan = {"tag": pinned, "publish": publish, "bump": False, "version": ""}
     newest = stable_release(fetch)
-    # An open pin update keeps its branch until it merges.
+    # One pull request per release: an open one is waiting for CI, and a closed one was declined.
+    # A branch left by a failed attempt has none, so the next run replaces it.
+    owner = repository.split("/")[0]
     if (version_key(newest["tag"]) > version_key(pinned)
-            and not exists(fetch, target + "branches/release/librenms-" + newest["tag"])):
+            and not fetch(f"{target}pulls?state=all&head={owner}:release/librenms-{newest['tag']}")):
         plan.update(bump=True, version=newest["tag"])
     return plan
 

@@ -26,6 +26,7 @@ def github(responses):
 
 def upstream_release(tag='26.12.0', annotated=False, **release):
     responses = {
+        f'repos/{REPO}/pulls?state=all&head=DashyNMS:release/librenms-{tag}': [],
         'repos/librenms/librenms/releases/latest': {'tag_name': tag, 'published_at': '2026-12-01T10:00:00Z', **release},
         f'repos/librenms/librenms/releases/tags/{tag}': {'tag_name': tag, 'published_at': '2026-12-01T10:00:00Z', **release},
     }
@@ -80,10 +81,10 @@ class ReleasePlanTests(unittest.TestCase):
         plan = upstream.release_plan(REPO, LOCK, github(responses))
         self.assertEqual(plan, {'tag': '26.11.0', 'publish': False, 'bump': True, 'version': '26.12.0'})
 
-    def test_open_pin_update_is_not_repeated(self):
+    def test_open_or_declined_pin_update_is_not_repeated(self):
         responses = upstream_release()
         responses[f'repos/{REPO}/releases/tags/v26.11.0'] = {}
-        responses[f'repos/{REPO}/branches/release/librenms-26.12.0'] = {}
+        responses[f'repos/{REPO}/pulls?state=all&head=DashyNMS:release/librenms-26.12.0'] = [{'number': 20}]
         self.assertFalse(upstream.release_plan(REPO, LOCK, github(responses))['bump'])
 
     def test_older_release_is_ignored(self):
