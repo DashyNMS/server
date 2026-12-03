@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://dashynms.pckp.net/assets/img/favicon.svg" alt="" width="96" height="96">
+  <img src="https://dashynms.net/assets/img/favicon.svg" alt="" width="96" height="96">
 </p>
 
 <h1 align="center">DashyNMS Server</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://dashynms.pckp.net/">Website</a> ·
+  <a href="https://dashynms.net/">Website</a> ·
   <a href="https://github.com/DashyNMS/server/releases">Releases</a> ·
   <a href="https://github.com/DashyNMS/server/issues">Issues</a> ·
   <a href="https://github.com/DashyNMS/server/milestones">Roadmap</a>

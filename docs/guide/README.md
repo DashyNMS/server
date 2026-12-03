@@ -1,12 +1,12 @@
 # DashyNMS Server guide
 
-<img src="https://dashynms.pckp.net/assets/img/favicon.svg" alt="DashyNMS" width="80" height="80">
+<img src="https://dashynms.net/assets/img/favicon.svg" alt="DashyNMS" width="80" height="80">
 
 **Simply deploy LibreNMS in your environment.**
 
 Run a full LibreNMS server or a remote probe from one low-overhead image, kept in step with official LibreNMS releases. This guide walks you through deploying and running it, from the first start to upgrades and backups.
 
-[Website](https://dashynms.pckp.net/) · [Releases](https://github.com/DashyNMS/server/releases) · [Report a problem](https://github.com/DashyNMS/server/issues)
+[Website](https://dashynms.net/) · [Releases](https://github.com/DashyNMS/server/releases) · [Report a problem](https://github.com/DashyNMS/server/issues)
 
 Every example uses the Compose templates in this repository, and every address and hostname is a placeholder.
 
