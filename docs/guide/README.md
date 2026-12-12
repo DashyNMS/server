@@ -1,6 +1,6 @@
 # DashyNMS Server guide
 
-<img src="https://dashynms.net/assets/img/favicon.svg" alt="DashyNMS" width="80" height="80">
+<img src="https://raw.githubusercontent.com/DashyNMS/website/main/assets/img/favicon.svg" alt="DashyNMS" width="80" height="80">
 
 **Simply deploy LibreNMS in your environment.**
 
