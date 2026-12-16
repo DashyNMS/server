@@ -21,7 +21,7 @@ See the [Desktop guide](https://github.com/DashyNMS/desktop/wiki) for more.
 
 ## DashyNMS Mobile
 
-Open the app, enter the server's address and paste a token. If Desktop is already signed in, you can also scan the sign-in code it shows under **Settings → Server**.
+Install it on iPhone or iPad from the [App Store](https://apps.apple.com/app/dashynms/id6761732613). Open the app, enter the server's address and paste a token. If Desktop is already signed in, you can also scan the sign-in code it shows under **Settings → Server**.
 
 ## DashyNMS MCP
 
