@@ -2,9 +2,9 @@
   "schema": 1,
   "repository": "librenms/librenms",
   "url": "https://github.com/librenms/librenms.git",
-  "tag": "26.12.0",
-  "commit": "7acbc866e611b685a14d93412ba219d7c788a86a",
-  "published_at": "2026-12-14T08:13:39Z",
+  "tag": "26.12.1",
+  "commit": "ad283f803a2ac7eae28718d11a00c4555b25d289",
+  "published_at": "2026-12-16T16:45:53Z",
   "licence": {
     "spdx": "GPL-3.0-or-later",
     "file": "LICENSE.txt",
