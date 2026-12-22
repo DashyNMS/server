@@ -5,7 +5,7 @@
 FROM composer/composer:2.11.4-bin@sha256:d3e0428ae2845c9a97ffc106720a3eacd8316729f976b760b29c226a84fce6af AS composer
 
 # PHP runtime shared by the build and runtime stages.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS php
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS php
 # Upgrade the base packages too: Alpine ships security fixes before a new base image.
 RUN apk upgrade --no-cache && apk add --no-cache \
       php84 \
